@@ -1,0 +1,359 @@
+<!doctype html>
+
+<html lang="sv" class="h-full">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Barnens löptracker</title>
+  <meta name="description" content="En enkel, lekfull löptracker för William och Freya."/>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23d946ef'/%3E%3Cpath d='M23 46c4-8 8-12 18-13' stroke='%23fff' stroke-width='6' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='23' cy='46' r='4' fill='%23fff'/%3E%3Ccircle cx='41' cy='33' r='4' fill='%23fff'/%3E%3C/svg%3E"/>
+  <!-- Tailwind (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: { colors: { brandCyan: '#06b6d4', brandFuchsia: '#d946ef' } } } };
+  </script>
+  <!-- Chart.js (för diagram, funkar utan React/Babel) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style> html, body { height: 100%; } </style>
+</head>
+<body class="h-full bg-gradient-to-br from-amber-50 via-sky-50 to-fuchsia-50">
+  <div class="min-h-full p-4 md:p-6">
+    <div class="max-w-5xl mx-auto">
+      <header class="flex items-center justify-between mb-4">
+        <h1 class="text-2xl md:text-3xl font-extrabold tracking-tight flex items-center gap-2">
+          <span class="inline-block w-7 h-7 rounded-full bg-brandFuchsia"></span> Barnens löptracker
+        </h1>
+        <div class="flex gap-2">
+          <button id="btnClear" class="px-3 py-2 rounded-2xl text-sm border border-zinc-300 hover:bg-zinc-100">↻ Rensa</button>
+        </div>
+      </header><div class="bg-white shadow-md rounded-2xl p-4 mb-4">
+    <div class="flex items-center gap-2 mb-3">
+      <button data-kid="william" class="kidBtn flex items-center gap-2 px-3 py-2 rounded-2xl border text-sm font-semibold border-zinc-900 bg-zinc-900 text-white">
+        <span class="w-6 h-6 rounded-full bg-cyan-500"></span> William
+      </button>
+      <button data-kid="freya" class="kidBtn flex items-center gap-2 px-3 py-2 rounded-2xl border text-sm font-semibold border-zinc-300 bg-white">
+        <span class="w-6 h-6 rounded-full bg-fuchsia-500"></span> Freya
+      </button>
+    </div>
+
+    <div class="flex gap-2 mb-3">
+      <button id="tabLoggBtn" class="px-4 py-2 rounded-2xl text-sm font-semibold border bg-zinc-900 text-white border-zinc-900">📋 Logga</button>
+      <button id="tabStatBtn" class="px-4 py-2 rounded-2xl text-sm font-semibold border bg-white border-zinc-300">📊 Statistik</button>
+    </div>
+
+    <div id="tabLogg" class="grid md:grid-cols-2 gap-4">
+      <div class="bg-white shadow-md rounded-2xl p-4">
+        <h2 class="text-lg font-bold mb-3 flex items-center gap-2">➕ Lägg till pass</h2>
+        <form id="runForm" class="space-y-3">
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label class="text-xs font-semibold flex items-center gap-1 mb-1">📅 Datum</label>
+              <input id="dateInput" type="date" class="w-full px-3 py-2 rounded-xl border border-zinc-300 focus:outline-none focus:ring-2 focus:ring-fuchsia-400" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold flex items-center gap-1 mb-1">📏 Distans (km)</label>
+              <input id="distanceInput" inputmode="decimal" placeholder="t.ex. 1,2" class="w-full px-3 py-2 rounded-xl border border-zinc-300 focus:outline-none focus:ring-2 focus:ring-cyan-400" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold flex items-center gap-1 mb-1">⏱️ Tid (mm:ss)</label>
+              <input id="timeInput" placeholder="t.ex. 6:30" class="w-full px-3 py-2 rounded-xl border border-zinc-300 focus:outline-none focus:ring-2 focus:ring-cyan-400" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-semibold flex items-center gap-1 mb-1">👟 Vem sprang?</label>
+              <select id="kidSelect" class="w-full px-3 py-2 rounded-xl border border-zinc-300 focus:outline-none focus:ring-2 focus:ring-cyan-400">
+                <option value="william">William</option>
+                <option value="freya">Freya</option>
+              </select>
+            </div>
+            <div class="flex items-end justify-end gap-2">
+              <button id="submitBtn" class="px-3 py-2 rounded-2xl text-sm bg-fuchsia-500 hover:bg-fuchsia-600 text-white" type="submit">➕ Lägg till</button>
+              <button id="cancelBtn" class="px-3 py-2 rounded-2xl text-sm hover:bg-zinc-100 hidden" type="button">✖️ Avbryt</button>
+            </div>
+          </div>
+        </form>
+        <p class="text-xs text-zinc-500 mt-2">Tips: tid kan vara <strong>mm:ss</strong> eller <strong>h:mm:ss</strong>.</p>
+      </div>
+
+      <div class="bg-white shadow-md rounded-2xl p-4">
+        <h2 class="text-lg font-bold mb-3">Senaste pass</h2>
+        <ul id="runsList" class="divide-y divide-zinc-100 max-h-72 overflow-auto pr-1"></ul>
+        <p id="emptyMsg" class="text-sm text-zinc-500">Inga pass än – dags att springa! 🏃‍♀️🏃‍♂️</p>
+      </div>
+    </div>
+
+    <div id="tabStat" class="hidden">
+      <div class="grid md:grid-cols-3 gap-4" id="statCards"></div>
+      <div class="grid md:grid-cols-2 gap-4 mt-4">
+        <div class="bg-white shadow-md rounded-2xl p-4">
+          <h3 class="font-bold mb-2">Distans över tid</h3>
+          <canvas id="lineChart" height="220"></canvas>
+        </div>
+        <div class="bg-white shadow-md rounded-2xl p-4">
+          <h3 class="font-bold mb-2">Veckosumma (km)</h3>
+          <canvas id="barChart" height="220"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="text-center text-xs text-zinc-500 mt-6">All data sparas lokalt i din webbläsare. Byggd för William (8) och Freya (6) 💚</footer>
+</div>
+
+  </div>  <script>
+    // ------- Data & utils -------
+    const STORAGE_KEY = 'kids-run-tracker-v1';
+    const KIDS = {
+      william: { id: 'william', name: 'William', color: 'bg-cyan-500', soft: 'bg-cyan-100 text-cyan-900', hex: '#06b6d4' },
+      freya: { id: 'freya', name: 'Freya', color: 'bg-fuchsia-500', soft: 'bg-fuchsia-100 text-fuchsia-900', hex: '#d946ef' },
+    };
+    function todayStr(){ return new Date().toISOString().slice(0,10); }
+    function offsetDate(days){ const d=new Date(); d.setDate(d.getDate()+days); return d.toISOString().slice(0,10); }
+    function parseTimeToSeconds(str){ if(!str) return 0; const p=str.split(':').map(n=>parseInt(n,10)); if(p.some(n=>Number.isNaN(n))) return 0; return p.length===2? p[0]*60+p[1]: p[0]*3600+p[1]*60+p[2]; }
+    function secondsToHMS(sec){ const h=Math.floor(sec/3600); const m=Math.floor((sec%3600)/60); const s=sec%60; return h?`${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`:`${m}:${String(s).padStart(2,'0')}`; }
+    function secondsToPaceStr(spk){ if(!spk||!isFinite(spk)) return '-'; const m=Math.floor(spk/60), s=Math.round(spk%60); return `${m}:${String(s).padStart(2,'0')} min/km`; }
+    function formatDate(d){ const dt=new Date(d); return dt.toLocaleDateString('sv-SE',{year:'numeric',month:'short',day:'numeric'}); }
+    function weekKey(d){ const dt=new Date(d); const onejan=new Date(dt.getFullYear(),0,1); const day=Math.floor((dt-onejan)/86400000)+onejan.getDay()+1; const week=Math.ceil(day/7); return `${dt.getFullYear()}-W${String(week).padStart(2,'0')}`; }
+    function cryptoRandom(){ if(window.crypto&&crypto.getRandomValues){ const a=new Uint32Array(1); crypto.getRandomValues(a); return 'id_'+a[0].toString(16);} return 'id_'+Math.random().toString(36).slice(2); }
+
+    const seedRuns=[
+      { id: cryptoRandom(), kid: 'william', date: offsetDate(-10), distanceKm: 1.2, timeSec: 480 },
+      { id: cryptoRandom(), kid: 'freya', date: offsetDate(-9), distanceKm: 0.8, timeSec: 430 },
+      { id: cryptoRandom(), kid: 'william', date: offsetDate(-5), distanceKm: 2.0, timeSec: 980 },
+      { id: cryptoRandom(), kid: 'freya', date: offsetDate(-3), distanceKm: 1.5, timeSec: 720 },
+    ];
+
+    let runs = (()=>{ try{ const raw=localStorage.getItem(STORAGE_KEY); return raw? JSON.parse(raw): seedRuns;}catch{return seedRuns;} })();
+    let activeKid = 'william';
+    let editingId = null;
+
+    // ------- DOM refs -------
+    const kidButtons = document.querySelectorAll('.kidBtn');
+    const tabLoggBtn = document.getElementById('tabLoggBtn');
+    const tabStatBtn = document.getElementById('tabStatBtn');
+    const tabLogg = document.getElementById('tabLogg');
+    const tabStat = document.getElementById('tabStat');
+    const runForm = document.getElementById('runForm');
+    const dateInput = document.getElementById('dateInput');
+    const distanceInput = document.getElementById('distanceInput');
+    const timeInput = document.getElementById('timeInput');
+    const kidSelect = document.getElementById('kidSelect');
+    const submitBtn = document.getElementById('submitBtn');
+    const cancelBtn = document.getElementById('cancelBtn');
+    const runsList = document.getElementById('runsList');
+    const emptyMsg = document.getElementById('emptyMsg');
+    const statCards = document.getElementById('statCards');
+    const btnClear = document.getElementById('btnClear');
+
+    // ------- Charts -------
+    let lineChart, barChart;
+    function rebuildCharts(){
+      const { william, freya } = computeStats();
+      const lineCtx = document.getElementById('lineChart').getContext('2d');
+      const barCtx = document.getElementById('barChart').getContext('2d');
+      if(lineChart) lineChart.destroy();
+      if(barChart) barChart.destroy();
+      lineChart = new Chart(lineCtx, {
+        type: 'line',
+        data: {
+          labels: mergeDates(william.distanceSeries, freya.distanceSeries).map(x=>x.date),
+          datasets: [
+            { label: 'William', data: mergeSeriesForKid('william'), borderColor: KIDS.william.hex, tension: 0.3 },
+            { label: 'Freya', data: mergeSeriesForKid('freya'), borderColor: KIDS.freya.hex, tension: 0.3 },
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+      });
+      barChart = new Chart(barCtx, {
+        type: 'bar',
+        data: {
+          labels: mergeWeeksLabels(william.weeklySeries, freya.weeklySeries),
+          datasets: [
+            { label: 'William', data: datasetForWeeks(william.weeklySeries), backgroundColor: KIDS.william.hex },
+            { label: 'Freya', data: datasetForWeeks(freya.weeklySeries), backgroundColor: KIDS.freya.hex },
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+      });
+    }
+
+    function mergeDates(a,b){
+      const map=new Map(); a.forEach(pt=>map.set(pt.date,true)); b.forEach(pt=>map.set(pt.date,true));
+      return Array.from(map.keys()).sort((x,y)=> new Date(x)-new Date(y)).map(date=>({date}));
+    }
+    function mergeSeriesForKid(kid){
+      const series = computeStats()[kid].distanceSeries;
+      const dates = mergeDates(computeStats().william.distanceSeries, computeStats().freya.distanceSeries).map(d=>d.date);
+      const dict = {}; series.forEach(pt=> dict[pt.date]=Number(pt.km.toFixed(2)));
+      return dates.map(d=> dict[d] || 0);
+    }
+    function mergeWeeksLabels(a,b){
+      const set=new Set([...a.map(x=>x.week), ...b.map(x=>x.week)]); return Array.from(set).sort();
+    }
+    function datasetForWeeks(series){ const dict={}; series.forEach(x=> dict[x.week]=Number(x.km.toFixed(2))); return mergeWeeksLabels(computeStats().william.weeklySeries, computeStats().freya.weeklySeries).map(w=> dict[w]||0); }
+
+    // ------- Stats -------
+    function computeStats(){
+      const byKid = { william: [], freya: [] };
+      runs.forEach(r=> byKid[r.kid].push(r));
+      const out={};
+      Object.keys(byKid).forEach(id=>{
+        const list = byKid[id].slice().sort((a,b)=> new Date(a.date)-new Date(b.date));
+        const totalDistance = list.reduce((acc,r)=> acc+r.distanceKm, 0);
+        const totalTime = list.reduce((acc,r)=> acc+r.timeSec, 0);
+        const avgPace = totalDistance>0 ? totalTime/totalDistance : 0;
+        const bestPace = list.reduce((best,r)=>{ const p=r.timeSec/r.distanceKm; return best===0? p: Math.min(best,p); }, 0);
+        const perWeek={}; list.forEach(r=>{ const k=weekKey(r.date); perWeek[k]=(perWeek[k]||0)+r.distanceKm; });
+        const weeklySeries = Object.entries(perWeek).sort((a,b)=> a[0]>b[0]?1:-1).map(([wk,km])=>({week:wk, km}));
+        const distanceSeries = list.map(r=>({date:r.date, km:r.distanceKm}));
+        out[id] = { totalDistance, totalTime, avgPace, bestPace, weeklySeries, distanceSeries, count:list.length };
+      });
+      return out;
+    }
+
+    // ------- Rendering -------
+    function renderList(){
+      runsList.innerHTML = '';
+      if(runs.length===0){ emptyMsg.classList.remove('hidden'); return; }
+      emptyMsg.classList.add('hidden');
+      runs.forEach(r=>{
+        const li=document.createElement('li'); li.className='py-2 flex items-center justify-between gap-2';
+        const dot = `<span class="w-3 h-3 rounded-full ${KIDS[r.kid].color}"></span>`;
+        li.innerHTML = `
+          <div class="flex items-center gap-3">
+            ${dot}
+            <div>
+              <div class="text-sm font-semibold">${KIDS[r.kid].name} • ${formatDate(r.date)}</div>
+              <div class="text-xs text-zinc-600">${r.distanceKm.toFixed(2)} km • ${secondsToHMS(r.timeSec)} • ${secondsToPaceStr(r.timeSec / r.distanceKm)}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button class="px-3 py-2 rounded-2xl text-sm hover:bg-zinc-100" data-edit="${r.id}">✏️</button>
+            <button class="px-3 py-2 rounded-2xl text-sm hover:bg-zinc-100" data-del="${r.id}">🗑️</button>
+          </div>`;
+        runsList.appendChild(li);
+      });
+    }
+
+    function renderStatCards(){
+      const s = computeStats();
+      statCards.innerHTML = '';
+      ['william','freya'].forEach(id=>{
+        const k=KIDS[id];
+        const card=document.createElement('div');
+        card.className='bg-white shadow-md rounded-2xl p-4 relative overflow-hidden';
+        card.innerHTML = `
+          <div class="absolute -right-6 -top-6 opacity-10 rotate-12">
+            <div class="w-24 h-24 rounded-full ${k.color}"></div>
+          </div>
+          <div class="flex items-center gap-2 mb-2">
+            <span class="w-3 h-3 rounded-full ${k.color}"></span>
+            <h3 class="font-bold">${k.name}</h3>
+          </div>
+          <div class="grid grid-cols-2 gap-3 text-sm">
+            <div class="rounded-xl p-3 ${k.soft}">
+              <div class="text-xs opacity-80">Total distans</div>
+              <div class="text-lg font-extrabold">${s[id].totalDistance.toFixed(2)} km</div>
+            </div>
+            <div class="rounded-xl p-3 ${k.soft}">
+              <div class="text-xs opacity-80">Snittfart</div>
+              <div class="text-lg font-extrabold">${secondsToPaceStr(s[id].avgPace)}</div>
+            </div>
+            <div class="rounded-xl p-3 ${k.soft}">
+              <div class="text-xs opacity-80">Bästa fart</div>
+              <div class="text-lg font-extrabold">🏅 ${secondsToPaceStr(s[id].bestPace)}</div>
+            </div>
+            <div class="rounded-xl p-3 ${k.soft}">
+              <div class="text-xs opacity-80">Antal pass</div>
+              <div class="text-lg font-extrabold">${s[id].count}</div>
+            </div>
+          </div>`;
+        statCards.appendChild(card);
+      });
+    }
+
+    function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(runs)); }
+
+    // ------- Handlers -------
+    kidButtons.forEach(btn=> btn.addEventListener('click', ()=>{
+      activeKid = btn.dataset.kid;
+      document.querySelectorAll('.kidBtn').forEach(b=> b.className = 'kidBtn flex items-center gap-2 px-3 py-2 rounded-2xl border text-sm font-semibold border-zinc-300 bg-white');
+      btn.className = 'kidBtn flex items-center gap-2 px-3 py-2 rounded-2xl border text-sm font-semibold border-zinc-900 bg-zinc-900 text-white';
+    }));
+
+    tabLoggBtn.addEventListener('click', ()=>{
+      tabLoggBtn.className='px-4 py-2 rounded-2xl text-sm font-semibold border bg-zinc-900 text-white border-zinc-900';
+      tabStatBtn.className='px-4 py-2 rounded-2xl text-sm font-semibold border bg-white border-zinc-300';
+      tabLogg.classList.remove('hidden');
+      tabStat.classList.add('hidden');
+    });
+    tabStatBtn.addEventListener('click', ()=>{
+      tabStatBtn.className='px-4 py-2 rounded-2xl text-sm font-semibold border bg-zinc-900 text-white border-zinc-900';
+      tabLoggBtn.className='px-4 py-2 rounded-2xl text-sm font-semibold border bg-white border-zinc-300';
+      tabLogg.classList.add('hidden');
+      tabStat.classList.remove('hidden');
+      renderStatCards();
+      rebuildCharts();
+    });
+
+    runForm.addEventListener('submit', (e)=>{
+      e.preventDefault();
+      const distanceKm = parseFloat(String(distanceInput.value).replace(',','.'));
+      const timeSec = parseTimeToSeconds(timeInput.value);
+      const date = dateInput.value || todayStr();
+      const kid = kidSelect.value;
+      if(!date || !kid || !isFinite(distanceKm) || distanceKm<=0 || !timeSec){ alert('Kolla att datum, distans och tid är ifyllda korrekt.'); return; }
+      if(editingId){
+        runs = runs.map(r=> r.id===editingId? { ...r, date, kid, distanceKm, timeSec } : r);
+        submitBtn.textContent='➕ Lägg till';
+        cancelBtn.classList.add('hidden');
+        editingId=null;
+      } else {
+        runs = [{ id: cryptoRandom(), date, kid, distanceKm, timeSec }, ...runs];
+      }
+      save();
+      resetForm();
+      renderList();
+    });
+
+    cancelBtn.addEventListener('click', ()=>{ editingId=null; submitBtn.textContent='➕ Lägg till'; cancelBtn.classList.add('hidden'); resetForm(); });
+
+    runsList.addEventListener('click', (e)=>{
+      const editId = e.target.getAttribute('data-edit');
+      const delId = e.target.getAttribute('data-del');
+      if(editId){
+        const r = runs.find(x=> x.id===editId);
+        if(!r) return;
+        dateInput.value = r.date;
+        distanceInput.value = String(r.distanceKm);
+        timeInput.value = secondsToHMS(r.timeSec);
+        kidSelect.value = r.kid;
+        editingId = r.id;
+        submitBtn.textContent='💾 Spara';
+        cancelBtn.classList.remove('hidden');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      if(delId){
+        if(confirm('Ta bort passet?')){
+          runs = runs.filter(x=> x.id!==delId);
+          save();
+          renderList();
+        }
+      }
+    });
+
+    btnClear.addEventListener('click', ()=>{ if(confirm('Rensa all data?')){ runs=[]; save(); renderList(); } });
+
+    function resetForm(){
+      dateInput.value = todayStr();
+      distanceInput.value = '';
+      timeInput.value = '';
+      kidSelect.value = activeKid;
+    }
+
+    // ------- Init -------
+    resetForm();
+    renderList();
+  </script></body>
+</html>
